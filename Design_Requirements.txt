@@ -1,0 +1,742 @@
+import React, { useState, useRef } from 'react';
+import { 
+  Camera, ChevronDown, ShieldCheck, ArrowLeft, AlertTriangle, X, 
+  Home, Search, PlusCircle, MessageCircle, User, MapPin, SlidersHorizontal, 
+  Star, Flag, Send, Image as ImageIcon, Share2
+} from 'lucide-react';
+
+// --- MOCK DATA ---
+const MOCK_PRODUCTS = [
+  { id: 1, title: 'Sony A7III Mirrorless Camera', price: 1850, distance: 2, condition: 'Used', description: 'Excellent condition, used for one project. Comes with 28-70mm lens, 2 batteries, and charger. No scratches on the sensor.', seller: { name: 'Sarah Jenkins', rating: 4.9, reviews: 12 }, img: 'https://images.unsplash.com/photo-1516961642265-531546e84af2?auto=format&fit=crop&w=600&q=80', delivery: { pickup: true, doorstepFree: true, doorstepFee: 0 } },
+  { id: 2, title: 'Minimalist Wood Desk', price: 120, distance: 8, condition: 'Used', description: 'Solid oak veneer desk. Has a few minor scratches on the edge but otherwise in great shape. Must pick up downtown.', seller: { name: 'Mike T.', rating: 4.7, reviews: 5 }, img: 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&w=600&q=80', delivery: { pickup: true, doorstepFree: false, doorstepFee: 0 } },
+  { id: 3, title: 'AirPods Pro (Gen 2)', price: 180, distance: 4, condition: 'New', description: 'Brand new, sealed in box. Unwanted gift.', seller: { name: 'Elena R.', rating: 5.0, reviews: 22 }, img: 'https://images.unsplash.com/photo-1605464315542-bda3e2f4e605?auto=format&fit=crop&w=600&q=80', delivery: { pickup: true, doorstepFree: false, doorstepFee: 10 } },
+  { id: 4, title: 'Monstera Plant + Pot', price: 45, distance: 15, condition: 'Used', description: 'Healthy Monstera Deliciosa, about 3 feet tall. Ceramic pot included.', seller: { name: 'David W.', rating: 4.8, reviews: 8 }, img: 'https://images.unsplash.com/photo-1614594975525-e45190c55d40?auto=format&fit=crop&w=600&q=80', delivery: { pickup: true, doorstepFree: false, doorstepFee: 5 } },
+  { id: 5, title: 'Vintage Leather Jacket', price: 85, distance: 22, condition: 'Used', description: 'Real leather, size Medium. Nicely worn in and very comfortable.', seller: { name: 'Alex G.', rating: 4.5, reviews: 3 }, img: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=600&q=80', delivery: { pickup: true, doorstepFree: true, doorstepFee: 0 } },
+  { id: 6, title: 'Mechanical Keyboard (Cherry MX)', price: 65, distance: 40, condition: 'Used', description: 'RGB backlit mechanical keyboard with Cherry MX Brown switches. Fully cleaned.', seller: { name: 'Sam K.', rating: 4.9, reviews: 41 }, img: 'https://images.unsplash.com/photo-1595225476474-87563907a212?auto=format&fit=crop&w=600&q=80', delivery: { pickup: false, doorstepFree: false, doorstepFee: 15 } },
+  { id: 7, title: 'Acoustic Guitar - Yamaha', price: 110, distance: 60, condition: 'Used', description: 'Great beginner guitar. Holds tune well. Comes with a soft gig bag and some picks.', seller: { name: 'Jordan L.', rating: 5.0, reviews: 2 }, img: 'https://images.unsplash.com/photo-1510915361894-db8b60106cb1?auto=format&fit=crop&w=600&q=80', delivery: { pickup: true, doorstepFree: false, doorstepFee: 20 } },
+  { id: 8, title: '4K Monitor 27"', price: 220, distance: 95, condition: 'Used', description: 'Dell 27 inch 4K monitor. Perfect for home office setups. Includes HDMI cable.', seller: { name: 'Chris P.', rating: 4.6, reviews: 15 }, img: 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=600&q=80', delivery: { pickup: true, doorstepFree: false, doorstepFee: 0 } }
+];
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('home');
+  const [selectedProductId, setSelectedProductId] = useState(null);
+  const searchInputRef = useRef(null);
+
+  const handleSearchNavClick = () => {
+    setActiveTab('home');
+    // Slight delay to ensure HomeFeed is rendered if switching from another tab
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 10);
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4 font-sans text-gray-900">
+      {/* Mobile Device Mockup Container */}
+      <div className="w-full max-w-[400px] h-[850px] max-h-[90vh] bg-[#F5F5F5] rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col relative border-[6px] border-gray-900">
+        
+        {/* Main Content Area */}
+        <div className="flex-1 overflow-hidden flex flex-col">
+          {activeTab === 'home' && (
+            <HomeFeed 
+              searchInputRef={searchInputRef}
+              onProductClick={(id) => {
+                setSelectedProductId(id);
+                setActiveTab('details');
+              }} 
+            />
+          )}
+          {activeTab === 'details' && (
+            <ProductDetailsScreen 
+              productId={selectedProductId} 
+              onBack={() => setActiveTab('home')}
+              onMessage={() => setActiveTab('messages')}
+            />
+          )}
+          {activeTab === 'post' && <PostingFlow setActiveTab={setActiveTab} />}
+          {activeTab === 'messages' && <ChatScreen />}
+          {activeTab === 'profile' && <ProfileScreen />}
+        </div>
+
+        {/* Bottom Navigation Bar */}
+        <nav className="bg-white border-t border-gray-200 flex items-center justify-between px-6 py-3 pb-8 z-50">
+          <NavItem icon={<Home />} label="Home" isActive={activeTab === 'home'} onClick={() => setActiveTab('home')} />
+          <NavItem icon={<Search />} label="Search" isActive={false} onClick={handleSearchNavClick} />
+          <button 
+            onClick={() => setActiveTab('post')}
+            className={`flex flex-col items-center justify-center -mt-6 bg-white rounded-full p-1 shadow-sm transition-transform active:scale-95 ${activeTab === 'post' ? 'text-[#1A531A]' : 'text-gray-400 hover:text-gray-600'}`}
+          >
+            <div className={`p-3 rounded-full ${activeTab === 'post' ? 'bg-[#1A531A] text-white shadow-md' : 'bg-gray-100 text-gray-600'}`}>
+              <PlusCircle size={28} />
+            </div>
+            <span className="text-[10px] mt-1 font-medium">Post</span>
+          </button>
+          <NavItem icon={<MessageCircle />} label="Messages" isActive={activeTab === 'messages'} onClick={() => setActiveTab('messages')} />
+          <NavItem icon={<User />} label="Profile" isActive={activeTab === 'profile'} onClick={() => setActiveTab('profile')} />
+        </nav>
+
+      </div>
+    </div>
+  );
+}
+
+// --- SUB-COMPONENTS ---
+
+function NavItem({ icon, label, isActive, onClick }) {
+  return (
+    <button 
+      onClick={onClick}
+      className={`flex flex-col items-center justify-center w-12 transition-colors ${isActive ? 'text-[#1A531A]' : 'text-gray-400 hover:text-gray-600'}`}
+    >
+      {React.cloneElement(icon, { size: 24, strokeWidth: isActive ? 2.5 : 2 })}
+      <span className={`text-[10px] mt-1 ${isActive ? 'font-semibold' : 'font-medium'}`}>{label}</span>
+    </button>
+  );
+}
+
+function TrustBadge({ className = '' }) {
+  return (
+    <div className={`flex items-center gap-1.5 text-[#1A531A] ${className}`}>
+      <ShieldCheck size={16} className="fill-[#1A531A]/10" />
+      <span className="text-xs font-semibold tracking-tight">SMS Verified Only</span>
+    </div>
+  );
+}
+
+// --- SCREENS ---
+
+function HomeFeed({ onProductClick, searchInputRef }) {
+  const [distanceUnit, setDistanceUnit] = useState('Miles');
+  const [distance, setDistance] = useState(25); // Default to 25 to show more initial items
+  const [showFilters, setShowFilters] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState({
+    condition: 'All',
+    minPrice: '',
+    maxPrice: '',
+    delivery: 'All'
+  });
+
+  // Filter products based on search query, selected distance, and active filters
+  const filteredProducts = MOCK_PRODUCTS.filter(p => {
+    // 0. Search Query
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      if (!p.title.toLowerCase().includes(query) && !p.description.toLowerCase().includes(query)) {
+        return false;
+      }
+    }
+    // 1. Distance
+    if (p.distance > distance) return false;
+    // 2. Condition
+    if (filters.condition !== 'All' && p.condition !== filters.condition) return false;
+    // 3. Price
+    if (filters.minPrice && p.price < Number(filters.minPrice)) return false;
+    if (filters.maxPrice && p.price > Number(filters.maxPrice)) return false;
+    // 4. Delivery
+    if (filters.delivery === 'Pickup' && !p.delivery?.pickup) return false;
+    if (filters.delivery === 'Free Delivery' && !p.delivery?.doorstepFree) return false;
+    
+    return true;
+  });
+
+  const activeFilterCount = (filters.condition !== 'All' ? 1 : 0) + 
+                            (filters.minPrice || filters.maxPrice ? 1 : 0) + 
+                            (filters.delivery !== 'All' ? 1 : 0);
+
+  return (
+    <div className="flex-1 flex flex-col h-full overflow-hidden bg-gray-50">
+      {/* Header */}
+      <header className="bg-white px-4 pt-12 pb-4 shadow-sm z-10 sticky top-0">
+        <div className="flex gap-2 items-center mb-4">
+          <div 
+            className="flex-1 bg-gray-100 rounded-full flex items-center px-4 py-2.5 text-gray-600 cursor-text"
+            onClick={() => searchInputRef.current?.focus()}
+          >
+            <Search size={18} className="mr-2" />
+            <input 
+              ref={searchInputRef}
+              type="text" 
+              placeholder="What are you looking for?" 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="bg-transparent border-none outline-none w-full text-sm" 
+            />
+          </div>
+          <button 
+            onClick={() => setShowFilters(true)}
+            className="p-2.5 bg-gray-100 rounded-full text-gray-700 hover:bg-gray-200 transition-colors relative"
+          >
+            <SlidersHorizontal size={20} />
+            {activeFilterCount > 0 && (
+              <span className="absolute top-1 right-1.5 w-2.5 h-2.5 bg-[#1A531A] rounded-full border-2 border-gray-100"></span>
+            )}
+          </button>
+        </div>
+        
+        <div className="flex items-center justify-between">
+          <div className="relative flex items-center gap-1.5 text-sm text-[#1A531A] font-medium bg-[#1A531A]/10 px-3 py-1.5 rounded-full">
+            <MapPin size={16} />
+            <span>Within {distance} {distanceUnit.toLowerCase()}</span>
+            <ChevronDown size={14} />
+            <select 
+              value={distance}
+              onChange={(e) => setDistance(Number(e.target.value))}
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+            >
+              <option value={5}>5 {distanceUnit.toLowerCase()}</option>
+              <option value={10}>10 {distanceUnit.toLowerCase()}</option>
+              <option value={25}>25 {distanceUnit.toLowerCase()}</option>
+              <option value={50}>50 {distanceUnit.toLowerCase()}</option>
+              <option value={100}>100 {distanceUnit.toLowerCase()}</option>
+            </select>
+          </div>
+          
+          {/* Unit Toggle */}
+          <div className="flex bg-gray-100 rounded-full p-0.5">
+            {['Miles', 'Kms'].map(unit => (
+              <button 
+                key={unit}
+                onClick={() => setDistanceUnit(unit)}
+                className={`text-xs font-medium px-3 py-1 rounded-full transition-all ${distanceUnit === unit ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500'}`}
+              >
+                {unit}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* Masonry Grid */}
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="columns-2 gap-4 space-y-4">
+          {filteredProducts.length === 0 ? (
+            <div className="col-span-2 text-center py-10 text-gray-400 text-sm">
+              No items match your filters.
+            </div>
+          ) : (
+            filteredProducts.map(product => (
+              <div 
+                key={product.id} 
+                onClick={() => onProductClick(product.id)}
+                className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 break-inside-avoid cursor-pointer active:scale-[0.98] transition-transform"
+              >
+                <img src={product.img} alt={product.title} className="w-full h-auto object-cover aspect-[4/5]" />
+                <div className="p-3 space-y-1.5">
+                  <div className="font-bold text-lg text-gray-900">${product.price}</div>
+                  <h3 className="text-sm text-gray-600 leading-tight line-clamp-2">{product.title}</h3>
+                  <TrustBadge className="pt-1 border-t border-gray-50 mt-2" />
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Filter Bottom Sheet Modal */}
+      {showFilters && (
+        <div className="absolute inset-0 z-[60] flex flex-col justify-end">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity" onClick={() => setShowFilters(false)} />
+          <div className="bg-white rounded-t-[2rem] w-full p-6 relative flex flex-col gap-6 animate-in slide-in-from-bottom-full duration-300 shadow-2xl pb-10">
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-bold text-gray-900">Filters</h2>
+              <button onClick={() => setShowFilters(false)} className="p-2 bg-gray-100 hover:bg-gray-200 transition-colors rounded-full text-gray-600">
+                <X size={20} />
+              </button>
+            </div>
+            
+            {/* Condition */}
+            <div className="space-y-3">
+              <label className="text-sm font-semibold text-gray-700">Condition</label>
+              <div className="flex gap-2 bg-gray-100 p-1 rounded-xl">
+                {['All', 'New', 'Used'].map(opt => (
+                  <button 
+                    key={opt} 
+                    onClick={() => setFilters({...filters, condition: opt})} 
+                    className={`flex-1 py-2 text-sm font-medium rounded-lg transition-all ${filters.condition === opt ? 'bg-white shadow-sm text-[#1A531A]' : 'text-gray-600 hover:text-gray-800'}`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Price Range */}
+            <div className="space-y-3">
+              <label className="text-sm font-semibold text-gray-700">Price Range</label>
+              <div className="flex items-center gap-3">
+                <div className="flex-1 relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-medium">$</span>
+                  <input 
+                    type="number" 
+                    placeholder="Min" 
+                    value={filters.minPrice} 
+                    onChange={e => setFilters({...filters, minPrice: e.target.value})} 
+                    className="w-full pl-7 pr-3 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#1A531A] transition-colors" 
+                  />
+                </div>
+                <span className="text-gray-400">-</span>
+                <div className="flex-1 relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 font-medium">$</span>
+                  <input 
+                    type="number" 
+                    placeholder="Max" 
+                    value={filters.maxPrice} 
+                    onChange={e => setFilters({...filters, maxPrice: e.target.value})} 
+                    className="w-full pl-7 pr-3 py-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-[#1A531A] transition-colors" 
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Delivery */}
+            <div className="space-y-3">
+              <label className="text-sm font-semibold text-gray-700">Delivery Options</label>
+              <div className="flex flex-wrap gap-2">
+                {['All', 'Pickup', 'Free Delivery'].map(opt => (
+                  <button 
+                    key={opt} 
+                    onClick={() => setFilters({...filters, delivery: opt})} 
+                    className={`px-4 py-2.5 text-sm font-medium rounded-xl border-2 transition-all ${filters.delivery === opt ? 'bg-[#1A531A]/10 border-[#1A531A] text-[#1A531A]' : 'bg-white border-gray-200 text-gray-600 hover:border-gray-300'}`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 pt-4 border-t border-gray-100">
+              <button 
+                onClick={() => setFilters({condition: 'All', minPrice: '', maxPrice: '', delivery: 'All'})} 
+                className="px-5 py-3.5 rounded-xl font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
+              >
+                Reset
+              </button>
+              <button 
+                onClick={() => setShowFilters(false)} 
+                className="flex-1 bg-[#1A531A] text-white rounded-xl font-semibold py-3.5 shadow-md hover:bg-[#144014] active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+              >
+                Show Results ({filteredProducts.length})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PostingFlow() {
+  const [condition, setCondition] = useState('Used');
+  const [delivery, setDelivery] = useState({ pickup: true, doorstepFree: false, doorstepFee: false });
+  const [feeAmount, setFeeAmount] = useState('');
+  const [description, setDescription] = useState('');
+  const [photos] = useState(['https://images.unsplash.com/photo-1581574044145-8bc54b9d0dc3?auto=format&fit=crop&w=200&q=80']);
+
+  const handleDeliveryChange = (option) => {
+    setDelivery(prev => ({ ...prev, [option]: !prev[option] }));
+  };
+
+  return (
+    <div className="flex-1 flex flex-col h-full bg-[#F5F5F5]">
+      <header className="bg-[#1A531A] text-white px-4 pt-12 pb-4 flex items-center gap-4 shadow-md z-10 shrink-0">
+        <h1 className="text-xl font-medium flex-1 text-center">Post an Item</h1>
+      </header>
+
+      <div className="flex-1 overflow-y-auto pb-6 relative">
+        {/* Global Trust Badge */}
+        <div className="bg-white px-4 py-3 flex items-center justify-center border-b border-gray-200 shadow-sm sticky top-0 z-10">
+          <TrustBadge />
+        </div>
+
+        <div className="p-4 space-y-6">
+          {/* 1. Photos */}
+          <section>
+            <div className="flex justify-between items-end mb-2">
+              <h2 className="text-sm font-semibold text-gray-700">Photos</h2>
+              <span className="text-xs font-medium text-gray-500">{photos.length}/5</span>
+            </div>
+            <div className="flex gap-3 overflow-x-auto pb-2 snap-x">
+              <button className="min-w-[100px] h-[100px] rounded-2xl border-2 border-dashed border-gray-300 flex flex-col items-center justify-center gap-1 bg-white text-[#1A531A] snap-start shrink-0">
+                <Camera size={28} />
+                <span className="text-xs font-medium">Add Photos</span>
+              </button>
+              {photos.map((url, idx) => (
+                <div key={idx} className="relative min-w-[100px] h-[100px] rounded-2xl overflow-hidden snap-start shrink-0 border border-gray-200">
+                  <img src={url} alt={`Upload ${idx + 1}`} className="w-full h-full object-cover" />
+                  <button className="absolute top-1 right-1 bg-black/50 text-white p-1 rounded-full">
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 2. Price & Condition */}
+          <section className="space-y-4">
+            <div className="flex gap-3">
+              <div className="relative">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Currency</label>
+                <div className="flex items-center gap-1 bg-white border border-gray-300 rounded-xl px-3 py-3 h-[52px] shadow-sm">
+                  <span className="text-base font-medium">$</span>
+                  <ChevronDown size={16} className="text-gray-500" />
+                </div>
+                <select className="absolute inset-0 opacity-0 cursor-pointer w-full h-full">
+                  <option value="CAD">$ (CAD)</option>
+                  <option value="USD">$ (USD)</option>
+                  <option value="EUR">€ (EUR)</option>
+                </select>
+              </div>
+              <div className="flex-1">
+                <label className="block text-xs font-medium text-gray-500 mb-1">Price</label>
+                <input type="number" placeholder="0.00" className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 h-[52px] shadow-sm outline-none focus:border-[#1A531A] text-lg" />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-2">Condition</label>
+              <div className="flex gap-2">
+                {['New', 'Used'].map((opt) => (
+                  <button
+                    key={opt}
+                    onClick={() => setCondition(opt)}
+                    className={`flex-1 py-3 text-sm font-semibold rounded-xl border-2 transition-all ${
+                      condition === opt 
+                        ? 'bg-[#1A531A]/10 border-[#1A531A] text-[#1A531A]' 
+                        : 'bg-white border-gray-200 text-gray-500'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* 3. Description */}
+          <section className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-1">Item Title</label>
+              <input type="text" placeholder="What are you selling?" className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 shadow-sm outline-none focus:border-[#1A531A]" />
+            </div>
+            <div className="relative">
+              <label className="block text-xs font-medium text-gray-500 mb-1">Description</label>
+              <textarea 
+                rows="4"
+                placeholder="Describe the item..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value.slice(0, 5000))}
+                className="w-full bg-white border border-gray-300 rounded-xl px-4 py-3 shadow-sm outline-none focus:border-[#1A531A] resize-none pb-8"
+              />
+              <span className="absolute bottom-3 right-3 text-xs text-gray-400 font-medium">
+                {description.length} / 5000
+              </span>
+            </div>
+          </section>
+
+          {/* 4. Delivery Options (Checkboxes) */}
+          <section>
+            <h2 className="text-sm font-semibold text-gray-700 mb-3">Delivery Options</h2>
+            <div className="space-y-3 bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
+              
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  checked={delivery.pickup}
+                  onChange={() => handleDeliveryChange('pickup')}
+                  className="mt-0.5 w-5 h-5 rounded border-gray-300 text-[#1A531A] focus:ring-[#1A531A]"
+                />
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-gray-800">Pickup</span>
+                  <span className="text-xs text-gray-500">Always Free</span>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  checked={delivery.doorstepFree}
+                  onChange={() => handleDeliveryChange('doorstepFree')}
+                  className="mt-0.5 w-5 h-5 rounded border-gray-300 text-[#1A531A] focus:ring-[#1A531A]"
+                />
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-gray-800">Doorstep Delivery</span>
+                  <span className="text-xs text-green-600 font-medium">Free</span>
+                </div>
+              </label>
+
+              <div className="flex flex-col gap-2">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input 
+                    type="checkbox" 
+                    checked={delivery.doorstepFee}
+                    onChange={() => handleDeliveryChange('doorstepFee')}
+                    className="mt-0.5 w-5 h-5 rounded border-gray-300 text-[#1A531A] focus:ring-[#1A531A]"
+                  />
+                  <div className="flex flex-col">
+                    <span className="text-sm font-medium text-gray-800">Doorstep Delivery</span>
+                    <span className="text-xs text-gray-500">With Fee</span>
+                  </div>
+                </label>
+                
+                {delivery.doorstepFee && (
+                  <div className="ml-8 flex items-center gap-2 mt-1 animate-in slide-in-from-top-2">
+                    <div className="flex items-center bg-gray-50 border border-gray-300 rounded-lg px-3 py-2 w-32">
+                      <span className="text-gray-500 text-sm mr-1">$</span>
+                      <input 
+                        type="number" 
+                        placeholder="0.00"
+                        value={feeAmount}
+                        onChange={(e) => setFeeAmount(e.target.value)}
+                        className="w-full bg-transparent outline-none text-sm"
+                      />
+                    </div>
+                    <span className="text-xs text-gray-500">Fee Amount</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* 5. Safety & Submit */}
+          <div className="pt-2">
+            <div className="bg-[#FFBF00]/20 border border-[#FFBF00]/50 rounded-2xl p-4 mb-6 flex items-start gap-3">
+              <AlertTriangle className="text-[#B38600] shrink-0 mt-0.5" size={20} />
+              <p className="text-xs leading-relaxed text-[#997300]">
+                <strong className="text-[#806000]">⚠️ Stay Safe:</strong> Do not make any payment unless you are confident. Never share your personal information. Loop is not responsible for any losses.
+              </p>
+            </div>
+            
+            <button className="w-full bg-[#1A531A] text-white font-medium py-4 rounded-2xl shadow-lg shadow-[#1A531A]/20 transition-all active:scale-[0.98] text-lg">
+              Post Item
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProfileScreen() {
+  return (
+    <div className="flex-1 flex flex-col h-full bg-gray-50 overflow-y-auto">
+      <header className="bg-white px-4 pt-12 pb-6 shadow-sm z-10 text-center relative border-b border-gray-200">
+        <h1 className="text-lg font-semibold mb-6">Profile</h1>
+        
+        <div className="flex flex-col items-center">
+          <div className="w-24 h-24 rounded-full bg-gray-200 border-4 border-white shadow-md overflow-hidden mb-3">
+            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80" alt="Profile" className="w-full h-full object-cover" />
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900">Sarah Jenkins</h2>
+          <p className="text-sm text-gray-500 mt-1">Member since 2026</p>
+        </div>
+      </header>
+
+      <div className="p-4 space-y-4 -mt-2">
+        {/* Rating Card */}
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col items-center justify-center gap-2">
+          <div className="text-3xl font-bold text-gray-900 flex items-center gap-2">
+            4.9 <Star className="fill-[#FFBF00] text-[#FFBF00]" size={28} />
+          </div>
+          <p className="text-sm text-gray-500 font-medium">(12 Ratings)</p>
+        </div>
+
+        {/* Verification Status */}
+        <div className="bg-[#1A531A]/5 rounded-2xl p-5 border border-[#1A531A]/20 flex items-center justify-between">
+          <div>
+            <h3 className="font-semibold text-gray-900 text-sm">Verification Status</h3>
+            <p className="text-xs text-gray-500 mt-1">Identity confirmed</p>
+          </div>
+          <div className="bg-white px-3 py-2 rounded-xl shadow-sm border border-gray-100 flex items-center gap-2">
+            <ShieldCheck size={24} className="text-[#1A531A]" />
+            <span className="text-sm font-bold text-[#1A531A]">SMS Verified Only</span>
+          </div>
+        </div>
+
+        {/* Listings (Dummy space) */}
+        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+          <h3 className="font-semibold text-gray-900 text-sm mb-3">Active Listings (2)</h3>
+          <div className="flex gap-3">
+            <div className="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden border border-gray-200"><img src={MOCK_PRODUCTS[0].img} className="w-full h-full object-cover"/></div>
+            <div className="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden border border-gray-200"><img src={MOCK_PRODUCTS[1].img} className="w-full h-full object-cover"/></div>
+          </div>
+        </div>
+
+        {/* Safety Actions */}
+        <button className="w-full bg-red-50 text-red-600 font-medium py-4 rounded-2xl border border-red-100 flex items-center justify-center gap-2 mt-4 hover:bg-red-100 transition-colors">
+          <Flag size={18} />
+          Report User
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ChatScreen() {
+  return (
+    <div className="flex-1 flex flex-col h-full bg-gray-50">
+      <header className="bg-white px-4 pt-12 pb-4 shadow-sm z-20 flex items-center gap-3 border-b border-gray-200">
+        <div className="relative">
+          <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" className="w-10 h-10 rounded-full object-cover" alt="User" />
+          <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></div>
+        </div>
+        <div>
+          <h2 className="text-base font-bold text-gray-900 leading-tight">Sarah Jenkins</h2>
+          <div className="flex items-center gap-1 mt-0.5">
+            <ShieldCheck size={12} className="text-[#1A531A]" />
+            <span className="text-[10px] text-[#1A531A] font-semibold">SMS Verified Only</span>
+          </div>
+        </div>
+      </header>
+
+      {/* Chat Sticky Banner */}
+      <div className="bg-[#FFF8E1] px-4 py-3 flex items-start gap-3 border-b border-[#FFE082] shadow-sm z-10 relative">
+        <AlertTriangle className="text-[#F57F17] shrink-0 mt-0.5" size={16} />
+        <p className="text-[11px] leading-tight text-[#BF360C]">
+          <strong>Note:</strong> Loop does not handle payments. Meet in a public place and verify the item before paying.
+        </p>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 space-y-4 flex flex-col">
+        <div className="text-center text-xs text-gray-400 my-2">Today, 2:14 PM</div>
+        
+        {/* Received Message */}
+        <div className="flex items-end gap-2 max-w-[85%]">
+          <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" className="w-6 h-6 rounded-full object-cover mb-1" alt="User" />
+          <div className="bg-white px-4 py-2.5 rounded-2xl rounded-bl-none shadow-sm border border-gray-100 text-sm text-gray-800">
+            Hi! Is the minimalist wood desk still available?
+          </div>
+        </div>
+
+        {/* Sent Message */}
+        <div className="flex items-end gap-2 max-w-[85%] self-end">
+          <div className="bg-[#1A531A] text-white px-4 py-2.5 rounded-2xl rounded-br-none shadow-sm text-sm">
+            Yes, it is! I'm located downtown. Are you able to pick it up?
+          </div>
+        </div>
+      </div>
+
+      {/* Input Area */}
+      <div className="bg-white p-3 border-t border-gray-200">
+        <div className="flex items-end gap-2 bg-gray-100 rounded-3xl p-1.5 px-3">
+          <button className="p-2 text-gray-400 hover:text-gray-600 mb-0.5">
+            <ImageIcon size={20} />
+          </button>
+          <textarea 
+            rows="1" 
+            placeholder="Type a message..." 
+            className="flex-1 bg-transparent border-none outline-none resize-none py-2.5 text-sm max-h-24"
+          />
+          <button className="p-2 bg-[#1A531A] text-white rounded-full mb-0.5 shadow-sm hover:bg-[#144014]">
+            <Send size={16} className="ml-0.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProductDetailsScreen({ productId, onBack, onMessage }) {
+  const product = MOCK_PRODUCTS.find(p => p.id === productId);
+
+  if (!product) return null;
+
+  return (
+    <div className="flex-1 flex flex-col h-full bg-white relative z-50">
+      {/* Floating Header */}
+      <header className="absolute top-0 w-full z-10 flex justify-between items-center p-4 bg-gradient-to-b from-black/50 to-transparent">
+        <button onClick={onBack} className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/30 transition-colors shadow-sm">
+          <ArrowLeft size={24} />
+        </button>
+        <button className="p-2 bg-white/20 backdrop-blur-md rounded-full text-white hover:bg-white/30 transition-colors shadow-sm">
+          <Share2 size={24} />
+        </button>
+      </header>
+
+      <div className="flex-1 overflow-y-auto pb-24">
+        {/* Hero Image */}
+        <div className="w-full h-[350px] bg-gray-200">
+          <img src={product.img} alt={product.title} className="w-full h-full object-cover" />
+        </div>
+
+        {/* Product Info */}
+        <div className="p-5 space-y-6">
+          
+          {/* Title & Price */}
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 leading-tight mb-2">{product.title}</h1>
+            <div className="flex items-center gap-3 mb-4">
+              <span className="text-3xl font-black text-[#1A531A]">${product.price}</span>
+              <span className="px-2.5 py-1 bg-gray-100 text-gray-700 text-xs font-semibold rounded-lg border border-gray-200">
+                {product.condition}
+              </span>
+            </div>
+            <TrustBadge className="pt-3 border-t border-gray-100" />
+          </div>
+
+          {/* Map/Distance Status */}
+          <div className="flex items-start gap-3 text-sm text-gray-600 bg-gray-50 p-3 rounded-xl border border-gray-100">
+            <div className="p-2 bg-white rounded-full shadow-sm shrink-0 mt-0.5">
+              <MapPin size={18} className="text-[#1A531A]" />
+            </div>
+            <div>
+              <p className="font-semibold text-gray-900 leading-tight">Approx. {product.distance} miles away</p>
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {product.delivery?.pickup && (
+                  <span className="text-[10px] font-medium px-2 py-0.5 bg-white border border-gray-200 text-gray-600 rounded-md shadow-sm">Pickup</span>
+                )}
+                {product.delivery?.doorstepFree && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 bg-green-100 border border-green-200 text-green-800 rounded-md shadow-sm">Free Delivery</span>
+                )}
+                {product.delivery?.doorstepFee > 0 && (
+                  <span className="text-[10px] font-medium px-2 py-0.5 bg-white border border-gray-200 text-gray-600 rounded-md shadow-sm">Delivery (${product.delivery.doorstepFee})</span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div>
+            <h3 className="text-sm font-semibold text-gray-900 mb-2">Description</h3>
+            <p className="text-sm text-gray-600 leading-relaxed">
+              {product.description}
+            </p>
+          </div>
+
+          {/* Seller Profile Card */}
+          <div className="bg-white rounded-2xl p-4 border border-gray-200 shadow-sm flex items-center gap-4">
+            <div className="relative">
+              <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80" className="w-12 h-12 rounded-full object-cover border-2 border-gray-100" alt={product.seller.name} />
+              <div className="absolute -bottom-1 -right-1 bg-white rounded-full p-0.5 shadow-sm">
+                <ShieldCheck size={14} className="text-[#1A531A]" />
+              </div>
+            </div>
+            <div className="flex-1">
+              <h4 className="font-bold text-gray-900 text-sm">{product.seller.name}</h4>
+              <div className="flex items-center gap-1 mt-0.5">
+                <Star className="fill-[#FFBF00] text-[#FFBF00]" size={12} />
+                <span className="text-xs font-medium text-gray-700">{product.seller.rating}</span>
+                <span className="text-xs text-gray-400">({product.seller.reviews} reviews)</span>
+              </div>
+            </div>
+            <button className="text-[#1A531A] text-xs font-bold px-3 py-1.5 bg-[#1A531A]/10 rounded-full hover:bg-[#1A531A]/20 transition-colors">
+              View Profile
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Fixed Bottom Action Bar */}
+      <div className="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-100 shadow-[0_-10px_20px_rgba(0,0,0,0.03)] z-20">
+         <button 
+            onClick={onMessage}
+            className="w-full bg-[#1A531A] hover:bg-[#144014] text-white font-medium py-3.5 rounded-2xl shadow-lg shadow-[#1A531A]/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2 text-lg"
+          >
+          <MessageCircle size={20} />
+          Message Seller
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,96 @@
+
+Here are the detailed functional requirements based directly on mockup.
+
+---
+
+## 1. Global & System Requirements
+
+* **Bottom Navigation:** The app must feature a persistent bottom navigation bar with five destinations: Home, Search (focuses the search bar on Home), Post (prominent central button), Messages, and Profile.
+* **Trust & Safety Badge:** A global component displaying a shield icon and "SMS Verified Only" must be visible on product cards, product details, user profiles, and chat headers.
+* **Distance Units:** The app must support toggling between **Miles** and **Kms**. This selection should globally update distance calculations across the app.
+
+---
+
+## 2. Home & Discovery (Home Feed)
+
+### Search & Filtering
+
+* **Text Search:** Users can search for items by text, which must query both the product `title` and `description`.
+* **Distance Radius:** A dropdown to filter items by distance (e.g., 5, 10, 25, 50, 100 miles/km).
+* **Advanced Filters (Bottom Sheet):**
+* **Condition:** Segmented control to filter by All, New, or Used.
+* **Price Range:** Two numerical input fields for Minimum and Maximum price.
+* **Delivery Options:** Toggle buttons to filter by All, Pickup, or Free Delivery.
+* **Actions:** "Reset" button to clear filters and a "Show Results" button displaying the dynamic count of matching items.
+
+
+
+### Product Grid
+
+* **Layout:** A two-column masonry grid.
+* **Card Data:** Each card must display the primary product image, price, title (truncated to 2 lines), and the SMS Verified trust badge.
+
+---
+
+## 3. Item Posting Flow
+
+This form must capture the following data points to create a new product listing:
+
+| Field | Input Type | Rules & Constraints |
+| --- | --- | --- |
+| **Photos** | Image Upload | Minimum 1, Maximum 5 photos. Must include a delete (X) button for each uploaded photo. |
+| **Currency** | Dropdown | Options for CAD, USD, and EUR. |
+| **Price** | Number Input | Requires a valid positive number. |
+| **Condition** | Segmented Control | Must select either "New" or "Used". |
+| **Title** | Text Input | Standard string input. |
+| **Description** | Text Area | Maximum **5000** characters. Must display a real-time character counter (e.g., `0 / 5000`). |
+
+### Delivery Logic (Checkboxes)
+
+* **Pickup:** Checked by default, labeled "Always Free."
+* **Doorstep Delivery (Free):** Optional checkbox.
+* **Doorstep Delivery (With Fee):** Optional checkbox. **Dependency:** If checked, a secondary numerical input field must appear to capture the exact "Fee Amount."
+
+### Safety Enforcement
+
+* **Warning Banner:** A hardcoded yellow warning banner must appear above the submit button: *"Stay Safe: Do not make any payment unless you are confident..."*
+* **Submission:** The "Post Item" button finalizes the creation of the listing in the database.
+
+---
+
+## 4. Product Details
+
+* **Header Actions:** Back navigation and a "Share" button to copy the item link or open the native sharing sheet.
+* **Media:** Full-width hero image (or image carousel based on the 5-photo limit).
+* **Core Info:** Displays Title, Price, Condition tag, and Trust Badge.
+* **Location & Delivery:** * Calculates and displays the approximate distance from the viewing user.
+* Renders dynamic pill-tags based on the seller's delivery choices (e.g., "Pickup", "Free Delivery", "Delivery ($10)").
+
+
+* **Seller Snapshot:** Displays the seller's profile image, name, star rating, total review count, and a button to view their full profile.
+* **Primary Action:** A fixed bottom action bar containing a "Message Seller" button that initiates a chat session.
+
+---
+
+## 5. Messaging (Chat)
+
+* **Chat Header:** Displays the seller's name, profile picture with a green "online/active" dot, and the "SMS Verified Only" badge.
+* **Persistent Safety Banner:** A sticky warning at the top of the chat history explicitly stating: *"Loop does not handle payments. Meet in a public place..."*
+* **Message Bubbles:** Standard sent/received UI displaying message timestamps.
+* **Input Area:** * Text area for typing messages (auto-expanding up to a certain height).
+* An image upload icon to send photos in the chat.
+* A primary send button.
+
+
+
+---
+
+## 6. User Profile
+
+* **User Meta:** Profile picture, Full Name, and Join Date (Year).
+* **Trust & Ratings:** * Displays an aggregate star rating (out of 5.0) and total number of ratings.
+* Prominent "SMS Verified Only" status box.
+
+
+* **Inventory:** A horizontally scrollable list or grid of the user's "Active Listings."
+* **Moderation:** A highly visible "Report User" button (styled in red) to flag the account for safety review.

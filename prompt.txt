@@ -1,0 +1,23 @@
+"Act as an expert Android Developer. Based on the 'Loop' Marketplace App requirements, generate a complete Android project folder structure using Kotlin.
+
+Project Specifications to include in the structure:
+
+Architecture: MVVM with Clean Architecture (Data, Domain, and UI layers).
+
+Tech Stack: Jetpack Compose for UI, Firebase (Auth/Firestore/Storage), Hilt for Dependency Injection, and Retrofit/Ktor for IP logging.
+
+Key Safety Features to scaffold: * SMS Verification flow.
+
+Logic for 'Max 5 accounts per phone number'.
+
+Metadata/IP logging utility for every post.
+
+Unit toggle (Miles vs Kms) in DataStore.
+
+Delivery Logic: Handle the three states: 'Pickup Only', 'Doorstep Free', and 'Doorstep with Fee'.
+
+Please provide:
+
+A visual tree representation of the app/src/main/java/com/loop/app/ directory.
+
+A brief explanation of where the 'SMS Verified Only' badge logic and the IP logging interceptor should live."
