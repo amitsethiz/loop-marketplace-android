@@ -1,5 +1,7 @@
 package com.loop.app.data.repository
 
+import android.content.Context
+import android.net.Uri
 import android.util.Log
 import com.loop.app.data.local.SampleData
 import com.loop.app.data.network.NetworkPostMetadataLogger
@@ -12,13 +14,13 @@ import com.loop.app.domain.model.MessageThread
 import com.loop.app.domain.model.Product
 import com.loop.app.domain.repository.AuthRepository
 import com.loop.app.domain.repository.MarketplaceRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
-import io.github.jan.supabase.realtime.realtime
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,15 +47,15 @@ private const val IMAGES_BUCKET = "listing-images"
  * Production [MarketplaceRepository] backed by **Supabase**.
  *
  * - Listings are persisted in the `products` Postgres table and shared across all users.
- * - Messages are persisted in the `messages` table with real-time delivery via Supabase Realtime.
- * - Listing images are uploaded to the `listing-images` Storage bucket.
+ * - Messages are delivered in real-time via Supabase Realtime channels.
+ * - Images are uploaded to the `listing-images` Storage bucket.
  *
- * Falls back to [SampleData] when the Supabase client is null (not configured) or when
- * a network error occurs, so the UI is never empty during development.
+ * Falls back to [SampleData] gracefully when the client is null or on any network error.
  */
 @Singleton
 class SupabaseMarketplaceRepository @Inject constructor(
-    private val client: SupabaseClient?,
+    @ApplicationContext private val context: Context,
+    private val supabase: SupabaseClient?,
     private val authRepository: AuthRepository,
     private val metadataLogger: NetworkPostMetadataLogger
 ) : MarketplaceRepository {
@@ -61,145 +63,126 @@ class SupabaseMarketplaceRepository @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _products = MutableStateFlow<List<Product>>(SampleData.products)
-    private val _threads = MutableStateFlow<List<MessageThread>>(SampleData.messageThreads)
+    private val _threads  = MutableStateFlow<List<MessageThread>>(SampleData.messageThreads)
+
+    /** Non-null convenience — returns null when Supabase is not configured. */
+    private val db: SupabaseClient? get() = supabase
 
     init {
-        if (client != null) {
-            scope.launch { loadProducts() }
-            scope.launch { loadMessages() }
-            scope.launch { subscribeToRealtime() }
+        supabase?.let { client ->
+            scope.launch { loadProducts(client) }
+            scope.launch { loadMessages(client) }
+            scope.launch { subscribeToRealtime(client) }
         }
     }
 
     // ── Public API ────────────────────────────────────────────────────────────
 
     override fun observeProducts(): Flow<List<Product>> = _products.asStateFlow()
-
     override fun observeMessageThreads(): Flow<List<MessageThread>> = _threads.asStateFlow()
 
     override suspend fun getProduct(productId: String): Product? =
         _products.value.firstOrNull { it.id == productId }
 
     override suspend fun createListing(draft: ListingDraft): Product {
-        val metadata = metadataLogger.captureMetadata()
+        val metadata      = metadataLogger.captureMetadata()
         val sellerProfile = authRepository.currentUserProfile() ?: SampleData.currentUser
-        val productId = UUID.randomUUID().toString()
+        val productId     = UUID.randomUUID().toString()
 
-        // 1. Upload images to Supabase Storage (best-effort, skip on failure)
-        val uploadedUrls: List<String> = if (client != null) {
-            uploadImages(draft.imageUrls, productId)
-        } else {
-            draft.imageUrls
-        }
+        val uploadedUrls = supabase?.let { client ->
+            uploadImages(client, draft.imageUrls, productId)
+        } ?: draft.imageUrls
 
         val product = Product(
-            id = productId,
-            title = draft.title,
-            description = draft.description,
-            price = draft.price,
-            currency = draft.currency,
-            condition = draft.condition,
-            distanceMiles = draft.distanceMiles,
-            location = draft.location,
-            imageUrls = uploadedUrls.ifEmpty { draft.imageUrls },
-            seller = sellerProfile,
+            id              = productId,
+            title           = draft.title,
+            description     = draft.description,
+            price           = draft.price,
+            currency        = draft.currency,
+            condition       = draft.condition,
+            distanceMiles   = draft.distanceMiles,
+            location        = draft.location,
+            imageUrls       = uploadedUrls.ifEmpty { draft.imageUrls },
+            seller          = sellerProfile,
             deliveryOptions = draft.deliveryOptions,
-            metadata = metadata
+            metadata        = metadata
         )
 
-        if (client != null) {
+        supabase?.let { client ->
             runCatching {
                 client.from(PRODUCTS_TABLE).insert(product.toDto())
-                // Real-time subscription will automatically update _products
+                // Realtime subscription propagates the insert back automatically
             }.onFailure { e ->
-                Log.w(TAG, "Insert product failed, showing locally", e)
-                // Optimistic update so the user sees their listing immediately
-                _products.update { current -> listOf(product) + current }
+                Log.w(TAG, "Insert product failed — showing optimistically", e)
+                _products.update { listOf(product) + it }
             }
-        } else {
-            _products.update { current -> listOf(product) + current }
+        } ?: run {
+            _products.update { listOf(product) + it }
         }
         return product
     }
 
     override suspend fun ensureMessageThread(productId: String) {
-        // Threads are derived from messages — no separate creation needed
         if (_threads.value.none { it.productId == productId }) {
-            _threads.update { current ->
-                listOf(MessageThread(productId = productId)) + current
-            }
+            _threads.update { listOf(MessageThread(productId = productId)) + it }
         }
     }
 
     override suspend fun sendMessage(productId: String, text: String, imageUri: String?) {
         if (text.isBlank() && imageUri.isNullOrBlank()) return
-        val senderId = authRepository.currentUserProfile()?.id ?: "anonymous"
-        val senderName = authRepository.currentUserProfile()?.name ?: "User"
 
-        // Upload chat image if present
-        val uploadedImageUrl: String? = if (client != null && !imageUri.isNullOrBlank()) {
-            uploadChatImage(imageUri, productId)
-        } else {
-            imageUri
-        }
+        val profile    = authRepository.currentUserProfile()
+        val senderId   = profile?.id   ?: "anonymous"
+        val senderName = profile?.name ?: "User"
+
+        val uploadedImageUrl = if (!imageUri.isNullOrBlank()) {
+            supabase?.let { client -> uploadChatImage(client, imageUri, productId) } ?: imageUri
+        } else null
 
         val dto = MessageDto(
-            id = UUID.randomUUID().toString(),
-            productId = productId,
-            senderId = senderId,
+            id         = UUID.randomUUID().toString(),
+            productId  = productId,
+            senderId   = senderId,
             senderName = senderName,
-            text = text,
-            imageUrl = uploadedImageUrl
+            text       = text,
+            imageUrl   = uploadedImageUrl
         )
 
-        if (client != null) {
+        supabase?.let { client ->
             runCatching {
                 client.from(MESSAGES_TABLE).insert(dto)
-                // Realtime subscription delivers the message back, no manual state update needed
             }.onFailure { e ->
-                Log.w(TAG, "Send message failed, appending locally", e)
+                Log.w(TAG, "Send message failed — appending locally", e)
                 appendLocalMessage(dto, senderId)
             }
-        } else {
-            appendLocalMessage(dto, senderId)
-        }
+        } ?: appendLocalMessage(dto, senderId)
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────
 
-    private suspend fun loadProducts() {
+    private suspend fun loadProducts(client: SupabaseClient) {
         runCatching {
-            val dtos = client!!.from(PRODUCTS_TABLE)
-                .select {
-                    order("created_at", Order.DESCENDING)
-                }
+            val dtos = client.from(PRODUCTS_TABLE)
+                .select { order("created_at", Order.DESCENDING) }
                 .decodeList<ProductDto>()
             _products.value = dtos.map { it.toDomain() }.ifEmpty { SampleData.products }
-        }.onFailure { e ->
-            Log.w(TAG, "Load products failed, using sample data", e)
-        }
+        }.onFailure { e -> Log.w(TAG, "Load products failed — using sample data", e) }
     }
 
-    private suspend fun loadMessages() {
+    private suspend fun loadMessages(client: SupabaseClient) {
         runCatching {
             val currentUserId = authRepository.currentUserProfile()?.id
-            val dtos = client!!.from(MESSAGES_TABLE)
-                .select {
-                    order("created_at", Order.ASCENDING)
-                }
+            val dtos = client.from(MESSAGES_TABLE)
+                .select { order("created_at", Order.ASCENDING) }
                 .decodeList<MessageDto>()
             _threads.value = dtos.toThreads(currentUserId).ifEmpty { SampleData.messageThreads }
-        }.onFailure { e ->
-            Log.w(TAG, "Load messages failed", e)
-        }
+        }.onFailure { e -> Log.w(TAG, "Load messages failed", e) }
     }
 
-    private suspend fun subscribeToRealtime() {
-        if (client == null) return
+    private suspend fun subscribeToRealtime(client: SupabaseClient) {
         runCatching {
-            val channel = client.channel("loop-realtime")
+            val channel = client.channel("loop-main")
 
-            // New products
             channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
                 table = PRODUCTS_TABLE
             }.onEach { action ->
@@ -209,10 +192,9 @@ class SupabaseMarketplaceRepository @Inject constructor(
                         if (current.any { it.id == dto.id }) current
                         else listOf(dto.toDomain()) + current
                     }
-                }.onFailure { e -> Log.w(TAG, "Parse new product failed", e) }
+                }.onFailure { e -> Log.w(TAG, "Parse realtime product failed", e) }
             }.launchIn(scope)
 
-            // New messages
             channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
                 table = MESSAGES_TABLE
             }.onEach { action ->
@@ -220,77 +202,77 @@ class SupabaseMarketplaceRepository @Inject constructor(
                     val currentUserId = authRepository.currentUserProfile()?.id
                     val dto = Json.decodeFromJsonElement(MessageDto.serializer(), action.record)
                     appendLocalMessage(dto, currentUserId)
-                }.onFailure { e -> Log.w(TAG, "Parse new message failed", e) }
+                }.onFailure { e -> Log.w(TAG, "Parse realtime message failed", e) }
             }.launchIn(scope)
 
             channel.subscribe()
-        }.onFailure { e ->
-            Log.w(TAG, "Realtime subscription failed", e)
-        }
+        }.onFailure { e -> Log.w(TAG, "Realtime subscription failed", e) }
     }
 
     private fun appendLocalMessage(dto: MessageDto, currentUserId: String?) {
+        val message = dto.toDomain(currentUserId)
         _threads.update { threads ->
-            val message = dto.toDomain(currentUserId)
             val existing = threads.firstOrNull { it.productId == dto.productId }
             if (existing != null) {
                 val updated = existing.copy(
-                    messages = existing.messages + message,
+                    messages             = existing.messages + message,
                     updatedAtEpochMillis = message.timestampEpochMillis
                 )
-                val others = threads.filter { it.productId != dto.productId }
-                listOf(updated) + others
+                listOf(updated) + threads.filter { it.productId != dto.productId }
             } else {
-                val newThread = MessageThread(
-                    productId = dto.productId,
-                    messages = listOf(message),
-                    updatedAtEpochMillis = message.timestampEpochMillis
-                )
-                listOf(newThread) + threads
+                listOf(
+                    MessageThread(
+                        productId            = dto.productId,
+                        messages             = listOf(message),
+                        updatedAtEpochMillis = message.timestampEpochMillis
+                    )
+                ) + threads
             }
         }
     }
 
-    private suspend fun uploadImages(localUris: List<String>, productId: String): List<String> =
-        withContext(Dispatchers.IO) {
-            localUris.mapIndexedNotNull { index, uri ->
-                runCatching {
-                    val bytes = readBytesFromUri(uri)
-                    val path = "listings/$productId/image_$index.jpg"
-                    client!!.storage[IMAGES_BUCKET].upload(path, bytes, upsert = true)
-                    client.storage[IMAGES_BUCKET].publicUrl(path)
-                }.onFailure { e ->
-                    Log.w(TAG, "Image upload failed for $uri", e)
-                }.getOrNull()
-            }
-        }
-
-    private suspend fun uploadChatImage(uri: String, productId: String): String? =
-        withContext(Dispatchers.IO) {
+    private suspend fun uploadImages(
+        client: SupabaseClient,
+        uris: List<String>,
+        productId: String
+    ): List<String> = withContext(Dispatchers.IO) {
+        uris.mapIndexedNotNull { index, uri ->
             runCatching {
-                val bytes = readBytesFromUri(uri)
-                val path = "chat/$productId/${UUID.randomUUID()}.jpg"
-                client!!.storage[IMAGES_BUCKET].upload(path, bytes, upsert = false)
+                val bytes = readBytes(uri)
+                val path  = "listings/$productId/image_$index.jpg"
+                client.storage[IMAGES_BUCKET].upload(path, bytes, upsert = true)
                 client.storage[IMAGES_BUCKET].publicUrl(path)
-            }.onFailure { e ->
-                Log.w(TAG, "Chat image upload failed", e)
-            }.getOrNull()
+            }.onFailure { e -> Log.w(TAG, "Image upload failed: $uri", e) }
+             .getOrNull()
         }
+    }
+
+    private suspend fun uploadChatImage(
+        client: SupabaseClient,
+        uri: String,
+        productId: String
+    ): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val bytes = readBytes(uri)
+            val path  = "chat/$productId/${UUID.randomUUID()}.jpg"
+            client.storage[IMAGES_BUCKET].upload(path, bytes, upsert = false)
+            client.storage[IMAGES_BUCKET].publicUrl(path)
+        }.onFailure { e -> Log.w(TAG, "Chat image upload failed", e) }
+         .getOrNull()
+    }
 
     /**
-     * Read raw bytes from a URI string.
-     * Handles both content:// URIs (from camera/picker) and http(s):// URLs (sample data).
+     * Read raw bytes from a local Android content URI or a remote http(s) URL.
+     * Camera captures and gallery picks arrive as content:// URIs that require
+     * the application Context to open an InputStream.
      */
-    private fun readBytesFromUri(uri: String): ByteArray {
-        if (uri.startsWith("http://") || uri.startsWith("https://")) {
-            return java.net.URL(uri).readBytes()
+    private fun readBytes(uriString: String): ByteArray {
+        return if (uriString.startsWith("http://") || uriString.startsWith("https://")) {
+            java.net.URL(uriString).readBytes()
+        } else {
+            val uri = Uri.parse(uriString)
+            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: error("Could not open InputStream for URI: $uriString")
         }
-        val androidUri = android.net.Uri.parse(uri)
-        // Context is not directly available here — this is resolved via the Application context
-        // injected through the Hilt graph in the module.
-        throw UnsupportedOperationException(
-            "Direct content:// URI reading requires Context. " +
-                "This must be resolved by the caller before passing to the repository."
-        )
     }
 }
